@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: onlinebookstore
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_batch_fetch_size: 32
+        query:
+          fail_on_pagination_over_collection_fetch: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+    jmx:
+      exposure:
+        include: health
+
+server:
+  error:
+    include-exception: false
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never

@@ -1,0 +1,106 @@
+package com.bookstore.common.exception;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+class GlobalExceptionHandlerTest {
+
+	private MockMvc mockMvc;
+
+	@BeforeEach
+	void setUp() {
+		mockMvc = MockMvcBuilders.standaloneSetup(new TestController())
+				.setControllerAdvice(new GlobalExceptionHandler()).build();
+	}
+
+	@Test
+	void handlesInvalidRequestBody() throws Exception {
+		mockMvc.perform(post("/test").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\", \"quantity\":0}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("One or more request values are invalid."))
+				.andExpect(jsonPath("$.errors.length()").value(2))
+				.andExpect(jsonPath("$.errors[?(@.field == 'name')].message").value("must not be blank"))
+				.andExpect(jsonPath("$.errors[?(@.field == 'quantity')].message").value("must be greater than or equal to 1"))
+				.andExpect(jsonPath("$.errors[0].rejectedValue").doesNotExist());
+	}
+
+	@Test
+	void includesBodyFieldErrorsDuringMethodValidation() throws Exception {
+		mockMvc.perform(post("/test/method").param("page", "0").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"name\":\"\", \"quantity\":0}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.length()").value(2))
+				.andExpect(jsonPath("$.errors[?(@.field == 'name')].message").value("must not be blank"))
+				.andExpect(jsonPath("$.errors[?(@.field == 'quantity')].message").value("must be greater than or equal to 1"));
+	}
+
+	@Test
+	void handlesMalformedRequestBody() throws Exception {
+		mockMvc.perform(post("/test").contentType(MediaType.APPLICATION_JSON).content("{"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("One or more request values are invalid."));
+	}
+
+	@Test
+	void handlesMissingParameter() throws Exception {
+		mockMvc.perform(get("/test"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("One or more request values are invalid."));
+	}
+
+	@Test
+	void hidesUnexpectedResponseStatusReasons() throws Exception {
+		mockMvc.perform(get("/test/error"))
+				.andExpect(status().isInternalServerError())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("The request could not be completed."))
+				.andExpect(jsonPath("$.trace").doesNotExist());
+	}
+
+	record Input(@NotBlank String name, @Min(1) int quantity) {
+	}
+
+	@RestController
+	static class TestController {
+
+		@PostMapping("/test")
+		void post(@Valid @RequestBody Input input) {
+		}
+
+		@PostMapping("/test/method")
+		void postWithMethodValidation(@RequestParam("page") @Min(0) int page, @Valid @RequestBody Input input) {
+		}
+
+		@GetMapping("/test")
+		void get(@RequestParam("name") String name) {
+		}
+
+		@GetMapping("/test/error")
+		void error() {
+			throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "internal detail");
+		}
+	}
+}

@@ -1,0 +1,31 @@
+### Gradle ###
+.gradle/
+build/
+gradle-app.setting
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### Local secrets and private keys ###
+.env
+.env.*
+.secrets/
+secrets.properties
+secrets.yaml
+secrets.yml
+secrets.json
+credentials.json
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
