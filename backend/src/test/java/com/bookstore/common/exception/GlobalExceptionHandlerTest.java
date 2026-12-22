@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.validation.Valid;
+import com.bookstore.auth.exception.InvalidCredentialsException;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
@@ -80,11 +81,25 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.trace").doesNotExist());
 	}
 
+	@Test
+	void returnsGenericInvalidCredentialsProblem() throws Exception {
+		mockMvc.perform(get("/test/credentials"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("Invalid credentials."))
+				.andExpect(jsonPath("$.status").value(401));
+	}
+
 	record Input(@NotBlank String name, @Min(1) int quantity) {
 	}
 
 	@RestController
 	static class TestController {
+
+		@GetMapping("/test/credentials")
+		void credentials() {
+			throw new InvalidCredentialsException();
+		}
 
 		@PostMapping("/test")
 		void post(@Valid @RequestBody Input input) {
