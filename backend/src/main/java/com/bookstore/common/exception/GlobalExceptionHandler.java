@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.bookstore.catalogue.exception.BookNotFoundException;
+import com.bookstore.auth.exception.DuplicateEmailException;
 import com.bookstore.catalogue.exception.InsufficientStockException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -29,6 +30,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+	@ExceptionHandler(DuplicateEmailException.class)
+	public ProblemDetail duplicateEmail() {
+		return problem(HttpStatus.CONFLICT, "Duplicate email", "An account with this email already exists.");
+	}
 
 	@ExceptionHandler(BookNotFoundException.class)
 	public ProblemDetail bookNotFound() {

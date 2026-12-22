@@ -1,6 +1,8 @@
 package com.bookstore.onlinebookstore;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +32,6 @@ class BookControllerIntegrationTest {
 	private BookRepository repository;
 
 	@Test
-	@WithMockUser
 	void listsAndRetrievesPersistedBooks() throws Exception {
 		repository.saveAndFlush(new Book("9780132350884", "Clean Code", "Robert C. Martin",
 				new BigDecimal("39.99"), 10));
@@ -49,7 +49,9 @@ class BookControllerIntegrationTest {
 	}
 
 	@Test
-	void existingSecurityRequiresAuthentication() throws Exception {
-		mockMvc.perform(get("/api/v1/books")).andExpect(status().isUnauthorized());
+	void otherEndpointsAndMethodsRequireAuthentication() throws Exception {
+		mockMvc.perform(get("/actuator/health")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/books/1/other")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/books").with(csrf())).andExpect(status().isUnauthorized());
 	}
 }
