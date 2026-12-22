@@ -1,6 +1,7 @@
 package com.bookstore.onlinebookstore;
 
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,6 +45,7 @@ class AuthControllerTest {
 				.andExpect(jsonPath("$.accessToken").value("signed-token"))
 				.andExpect(jsonPath("$.tokenType").value("Bearer"))
 				.andExpect(jsonPath("$.expiresIn").value(3600));
+		verify(service).login(new LoginRequest("alex@example.com", "password123"));
 	}
 
 	@Test
@@ -51,7 +53,9 @@ class AuthControllerTest {
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"email\":\"invalid\",\"password\":\"\"}"))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.errors.length()").value(2));
+				.andExpect(jsonPath("$.errors.length()").value(2))
+				.andExpect(jsonPath("$.errors[?(@.field == 'email')].message").exists())
+				.andExpect(jsonPath("$.errors[?(@.field == 'password')].message").exists());
 		verifyNoInteractions(service);
 	}
 

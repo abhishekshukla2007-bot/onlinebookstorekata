@@ -2,7 +2,6 @@ package com.bookstore.onlinebookstore;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,8 +49,7 @@ class BookControllerIntegrationTest {
 
 	@Test
 	void otherEndpointsAndMethodsRequireAuthentication() throws Exception {
-		mockMvc.perform(get("/actuator/health")).andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/api/v1/books/1/other")).andExpect(status().isUnauthorized());
-		mockMvc.perform(post("/api/v1/books").with(csrf())).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/books")).andExpect(status().isUnauthorized());
 	}
 }
