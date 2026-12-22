@@ -3,6 +3,9 @@ package com.bookstore.auth.service;
 import com.bookstore.auth.exception.DuplicateEmailException;
 import com.bookstore.common.exception.InvalidRequestException;
 import com.bookstore.auth.dto.RegisterRequest;
+import com.bookstore.auth.dto.LoginRequest;
+import com.bookstore.auth.dto.LoginResponse;
+import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.auth.dto.RegisterResponse;
 import com.bookstore.auth.entity.User;
 import com.bookstore.auth.repository.UserRepository;
@@ -30,6 +33,7 @@ public class AuthService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final JwtService jwtService;
 	private static final Logger log =
 		LoggerFactory.getLogger(AuthService.class);
 
@@ -42,11 +46,13 @@ public class AuthService {
 	 */
 	public AuthService(
 		UserRepository userRepository,
-		PasswordEncoder passwordEncoder
+		PasswordEncoder passwordEncoder,
+		JwtService jwtService
 		) {
 
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.jwtService = jwtService;
 	}
 
 	/**
@@ -158,5 +164,28 @@ public class AuthService {
 		}
 
 		return false;
+	}
+
+	@Transactional(readOnly = true)
+	public LoginResponse login(LoginRequest request) {
+
+		String email = normalizeEmail(request.email());
+
+		if (request.password()
+			.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_PASSWORD_BYTES) {
+			throw new InvalidCredentialsException();
+		}
+
+		User user = userRepository.findByEmail(email)
+			.orElseThrow(InvalidCredentialsException::new);
+
+		if (!passwordEncoder.matches(
+			request.password(), user.getPasswordHash())) {
+
+			throw new InvalidCredentialsException();
+		}
+
+		log.debug("User authenticated: userId={}", user.getId());
+		return jwtService.generateToken(user.getId());
 	}
 }

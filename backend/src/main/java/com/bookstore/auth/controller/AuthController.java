@@ -1,6 +1,8 @@
 package com.bookstore.auth.controller;
 
 import com.bookstore.auth.dto.RegisterRequest;
+import com.bookstore.auth.dto.LoginRequest;
+import com.bookstore.auth.dto.LoginResponse;
 import com.bookstore.auth.dto.RegisterResponse;
 import com.bookstore.auth.service.AuthService;
 
@@ -20,6 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
 	private final AuthService service;
+
+	@PostMapping("/login")
+	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+		return ResponseEntity.ok(service.login(request));
+	}
 
 	@PostMapping("/register")
 	public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {

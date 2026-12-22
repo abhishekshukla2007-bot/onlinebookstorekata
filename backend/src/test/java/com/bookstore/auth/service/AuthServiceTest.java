@@ -10,6 +10,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.bookstore.auth.dto.RegisterRequest;
+import java.util.Optional;
+
+import com.bookstore.auth.dto.LoginRequest;
+import com.bookstore.auth.dto.LoginResponse;
+import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.auth.dto.RegisterResponse;
 import com.bookstore.auth.entity.User;
 import com.bookstore.auth.exception.DuplicateEmailException;
@@ -33,8 +38,43 @@ class AuthServiceTest {
 	@Mock
 	private PasswordEncoder passwordEncoder;
 
+	@Mock
+	private JwtService jwtService;
+
 	@InjectMocks
 	private AuthService service;
+
+	@Test
+	void logsInWithNormalizedEmail() {
+		User user = new User("Alex", "alex@example.com", "hash");
+		ReflectionTestUtils.setField(user, "id", 42L);
+		when(repository.findByEmail("alex@example.com")).thenReturn(Optional.of(user));
+		when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
+		LoginResponse expected = new LoginResponse("token", "Bearer", 3600);
+		when(jwtService.generateToken(42L)).thenReturn(expected);
+
+		assertEquals(expected, service.login(new LoginRequest("  Alex@Example.COM  ", "password123")));
+		verify(repository).findByEmail("alex@example.com");
+		verify(jwtService).generateToken(42L);
+	}
+
+	@Test
+	void rejectsUnknownEmailWithoutGeneratingToken() {
+		when(repository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
+		assertThrows(InvalidCredentialsException.class,
+				() -> service.login(new LoginRequest("unknown@example.com", "password123")));
+		verifyNoInteractions(passwordEncoder, jwtService);
+	}
+
+	@Test
+	void rejectsIncorrectPasswordWithoutGeneratingToken() {
+		when(repository.findByEmail("alex@example.com"))
+				.thenReturn(Optional.of(new User("Alex", "alex@example.com", "hash")));
+		when(passwordEncoder.matches("wrong-password", "hash")).thenReturn(false);
+		assertThrows(InvalidCredentialsException.class,
+				() -> service.login(new LoginRequest("alex@example.com", "wrong-password")));
+		verifyNoInteractions(jwtService);
+	}
 
 	@Test
 	void registersUserWithEncodedPasswordAndNormalizedEmail() {

@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.bookstore.auth.dto.RegisterRequest;
+import com.bookstore.auth.dto.LoginRequest;
+import com.bookstore.auth.dto.LoginResponse;
+import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.auth.dto.RegisterResponse;
 import com.bookstore.auth.exception.DuplicateEmailException;
 import com.bookstore.auth.service.AuthService;
@@ -30,6 +33,37 @@ class AuthControllerTest {
 
 	@MockitoBean
 	private AuthService service;
+
+	@Test
+	void logsInWithoutAuthenticationOrCsrfToken() throws Exception {
+		when(service.login(new LoginRequest("alex@example.com", "password123")))
+				.thenReturn(new LoginResponse("signed-token", "Bearer", 3600));
+		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"alex@example.com\",\"password\":\"password123\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.accessToken").value("signed-token"))
+				.andExpect(jsonPath("$.tokenType").value("Bearer"))
+				.andExpect(jsonPath("$.expiresIn").value(3600));
+	}
+
+	@Test
+	void rejectsInvalidLoginBodyWithoutCallingService() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"invalid\",\"password\":\"\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.length()").value(2));
+		verifyNoInteractions(service);
+	}
+
+	@Test
+	void returnsUnauthorizedForInvalidCredentials() throws Exception {
+		when(service.login(new LoginRequest("alex@example.com", "wrong-password")))
+				.thenThrow(new InvalidCredentialsException());
+		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"alex@example.com\",\"password\":\"wrong-password\"}"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.detail").value("Invalid credentials."));
+	}
 
 	@Test
 	void registersWithoutAuthenticationOrCsrfToken() throws Exception {
