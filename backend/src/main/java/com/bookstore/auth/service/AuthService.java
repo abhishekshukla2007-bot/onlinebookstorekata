@@ -38,13 +38,6 @@ public class AuthService {
 	private static final Logger log =
 		LoggerFactory.getLogger(AuthService.class);
 
-	/**
-	 * Creates the service with account persistence, password hashing, and
-	 * token-generation dependencies.
-	 *
-	 * @param userRepository account persistence operations
-	 * @param passwordEncoder encoder used to hash and verify passwords
-	 */
 	public AuthService(
 		UserRepository userRepository,
 		PasswordEncoder passwordEncoder,
@@ -122,18 +115,12 @@ public class AuthService {
 	 * @throws InvalidRequestException if the encoded value exceeds 72 bytes
 	 */
 	private void validatePasswordLength(String password) {
-		//Respect BCrypt's password input limit
 		if (password.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_PASSWORD_BYTES) {
 			throw new InvalidRequestException(
 				"Password must not exceed 72 UTF-8 bytes");
 		}
 	}
 
-	/**
-	 * Protect against duplicate Email Violation
-	 * @param exception
-	 * @return
-	 */
 	private boolean isDuplicateEmailViolation(
 		DataIntegrityViolationException exception) {
 

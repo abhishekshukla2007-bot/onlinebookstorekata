@@ -20,17 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class BookService {
 
-	/**
-	 * Repository used to retrieve books.
-	 */
 	private final BookRepository repository;
 
-	/**
-	 * Retrieves a paginated list of books.
-	 *
-	 * @param pageable the pagination information
-	 * @return a paginated response containing the books
-	 */
 	public PageResponse<BookResponse> getBooks(Pageable pageable) {
 		return PageResponse.from(repository.findAll(pageable).map(BookMapper::toResponse));
 	}

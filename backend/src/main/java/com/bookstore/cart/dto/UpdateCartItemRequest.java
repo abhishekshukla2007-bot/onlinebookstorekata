@@ -10,10 +10,6 @@ import jakarta.validation.constraints.Positive;
  */
 public record UpdateCartItemRequest(
 
-	/**
-	 * The new quantity of the item in the cart.
-	 * Must be a positive number and cannot be null.
-	 */
 	@NotNull
 	@Positive
 	Integer quantity

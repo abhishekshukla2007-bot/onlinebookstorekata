@@ -86,9 +86,6 @@ public class Cart {
 		items.add(new CartItem(this, book, quantity));
 	}
 
-	/**
-	 * Replaces an existing item's quantity with a positive value.
-	 */
 	public void updateItem(Long bookId, int quantity) {
 		CartItem item = findItem(bookId);
 		if (quantity <= 0) {
@@ -125,11 +122,6 @@ public class Cart {
 				.orElseThrow(() -> new CartItemNotFoundException(bookId));
 	}
 
-	/**
-	 * Calculates the total price of all items in the cart.
-	 *
-	 * @return the total price as a BigDecimal
-	 */
 	public BigDecimal calculateTotal() {
 
 		return items.stream()

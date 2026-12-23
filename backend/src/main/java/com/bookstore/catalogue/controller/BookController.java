@@ -33,14 +33,8 @@ import static com.bookstore.common.constant.PaginationConstants.MIN_PAGE_SIZE;
  */
 public class BookController {
 
-	/**
-	 * Allowed fields for sorting the catalogue.
-	 */
 	private static final Set<String> SORT_FIELDS = Set.of("id", "isbn", "title", "author", "price", "availableStock");
 
-	/**
-	 * Service that retrieves catalogue data.
-	 */
 	private final BookService service;
 
 	/**
@@ -78,13 +72,6 @@ public class BookController {
 		return service.getBookById(id);
 	}
 
-	/**
-	 * Parses a sort parameter into a Spring Data Sort object.
-	 *
-	 * @param value the sort parameter value
-	 * @return the corresponding Sort object
-	 * @throws InvalidRequestException if the sort field or direction is invalid
-	 */
 	private static Sort parseSort(String value) {
 		String[] parts = value.split(",", -1);
 		if (parts.length > 2 || !SORT_FIELDS.contains(parts[0])) {

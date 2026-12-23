@@ -60,11 +60,6 @@ public class CartItem {
 		this.quantity = quantity;
 	}
 
-	/**
-	 * Calculates the subtotal for this cart item.
-	 *
-	 * @return the subtotal as a BigDecimal
-	 */
 	public BigDecimal calculateSubtotal() {
 
 		return book.getPrice()
