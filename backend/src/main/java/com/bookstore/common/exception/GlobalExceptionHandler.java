@@ -6,6 +6,7 @@ import java.util.List;
 import com.bookstore.catalogue.exception.BookNotFoundException;
 import com.bookstore.auth.exception.DuplicateEmailException;
 import com.bookstore.auth.exception.InvalidCredentialsException;
+import com.bookstore.cart.exception.CartItemNotFoundException;
 import com.bookstore.catalogue.exception.InsufficientStockException;
 
 import jakarta.validation.ConstraintViolationException;
@@ -50,6 +51,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(InsufficientStockException.class)
 	public ProblemDetail insufficientStock() {
 		return problem(HttpStatus.CONFLICT, "Insufficient stock", "The requested quantity is not available.");
+	}
+
+	@ExceptionHandler(CartItemNotFoundException.class)
+	public ProblemDetail cartItemNotFound() {
+		return problem(HttpStatus.NOT_FOUND, "Cart item not found", "The requested cart item was not found.");
 	}
 
 	@ExceptionHandler(ConstraintViolationException.class)
