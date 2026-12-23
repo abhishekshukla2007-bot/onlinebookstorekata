@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.validation.Valid;
 import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.cart.exception.CartItemNotFoundException;
+import com.bookstore.order.exception.OrderNotFoundException;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
@@ -104,8 +105,23 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.status").value(404));
 	}
 
+	@Test
+	void returnsNotFoundForMissingOrder() throws Exception {
+		mockMvc.perform(get("/test/order"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.title").value("Order not found"))
+				.andExpect(jsonPath("$.detail").value("The requested order was not found."))
+				.andExpect(jsonPath("$.status").value(404));
+	}
+
 	@RestController
 	static class TestController {
+
+		@GetMapping("/test/order")
+		void order() {
+			throw new OrderNotFoundException(1L);
+		}
 
 		@GetMapping("/test/cart-item")
 		void cartItem() {
