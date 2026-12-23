@@ -45,15 +45,6 @@ public class Book {
 	@Column(name = "available_stock", nullable = false)
 	private int availableStock;
 
-	/**
-	 * Constructs a new Book instance with the specified details.
-	 *
-	 * @param id     the unique identifier of the book
-	 * @param isbn   the International Standard Book Number of the book
-	 * @param title  the title of the book
-	 * @param author the author of the book
-	 * @param price  the price of the book
-	 */
 	public Book(String isbn, String title, String author, BigDecimal price, int availableStock) {
 		this.isbn = isbn;
 		this.title = title;
@@ -76,12 +67,6 @@ public class Book {
 		availableStock -= quantity;
 	}
 
-	/**
-	 * Checks if the book has sufficient stock for the requested quantity.
-	 *
-	 * @param quantity the requested quantity
-	 * @return true if the book has sufficient stock, false otherwise
-	 */
 	public boolean hasSufficientStock(int quantity) {
 		return quantity > 0 && availableStock >= quantity;
 	}

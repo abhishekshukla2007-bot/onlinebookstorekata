@@ -63,14 +63,6 @@ public class CartService {
 
 	}
 
-	/**
-	 * Updates the quantity of an item in the user's shopping cart.
-	 *
-	 * @param userId  the ID of the user whose cart is to be updated
-	 * @param bookId  the ID of the book to update in the cart
-	 * @param request the request containing the new quantity
-	 * @return a {@link CartResponse} representing the updated cart
-	 */
 	@Transactional
 	public CartResponse updateItem(Long userId, Long bookId,
 							UpdateCartItemRequest request){
@@ -83,13 +75,6 @@ public class CartService {
 		return CartMapper.toResponse(cart);
 	}
 
-	/**
-	 * Removes an item from the user's shopping cart.
-	 *
-	 * @param userId the ID of the user whose cart is to be updated
-	 * @param bookId the ID of the book to remove from the cart
-	 * @return the updated cart representation
-	 */
 	@Transactional
 	public CartResponse removeItem(Long userId, Long bookId){
 
@@ -102,27 +87,12 @@ public class CartService {
 		return CartMapper.toResponse(cart);
 	}
 
-	/**
-	 * Locks the user record for update to prevent concurrent modifications.
-	 *
-	 * @param userId the ID of the user to lock
-	 * @return the locked {@link User} entity
-	 * @throws InvalidCredentialsException if the user is not found
-	 */
 	private User lockUser(Long userId) {
 
 		return userRepository.findByIdForUpdate(userId)
 			.orElseThrow(InvalidCredentialsException::new);
 	}
 
-	/**
-	 * Finds the user's cart.
-	 *
-	 * @param userId identifier of the customer whose cart is searched
-	 * @param bookId identifier of the required cart item
-	 * @return cart containing the item
-	 * @throws CartItemNotFoundException if the cart does not contain the item
-	 */
 	private Cart findCart(Long userId, Long bookId) {
 
 		return cartRepository.findByUserId(userId)
