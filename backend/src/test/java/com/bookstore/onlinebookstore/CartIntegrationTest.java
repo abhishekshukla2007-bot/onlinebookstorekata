@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,6 +25,8 @@ import com.bookstore.auth.service.JwtService;
 import com.bookstore.cart.repository.CartRepository;
 import com.bookstore.catalogue.entity.Book;
 import com.bookstore.catalogue.repository.BookRepository;
+
+import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,6 +82,8 @@ class CartIntegrationTest {
 	void cleanUp() {
 		new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
 			for (Long userId : userIds) {
+				jdbcTemplate.update("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)", userId);
+				jdbcTemplate.update("DELETE FROM orders WHERE user_id = ?", userId);
 				cartRepository.findByUserId(userId).ifPresent(cartRepository::delete);
 			}
 			cartRepository.flush();
@@ -172,6 +177,92 @@ class CartIntegrationTest {
 				.andExpect(jsonPath("$.items[0].quantity").value(expectedQuantity))
 				.andExpect(jsonPath("$.total").value(existingCart ? 229.95 : 183.96));
 		assertStockUnchanged();
+	}
+
+	@Test
+	void checkoutReplayAndPaymentMethodConflictPreserveOrderCartAndStock() throws Exception {
+		long userId = createUser();
+		String authorization = token(userId);
+		add(authorization, 2);
+
+		var first = mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", "same-key").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].quantity").value(2))
+				.andReturn().getResponse().getContentAsString();
+		Number orderId = JsonPath.read(first, "$.id");
+		assertEquals(8, bookRepository.findById(bookId).orElseThrow().getAvailableStock());
+		assertEquals(0, itemCount(userId));
+
+		add(authorization, 1);
+		mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", "same-key").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isOk())
+				.andExpect(content().json(first));
+		mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", "same-key").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"UPI\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Idempotency conflict"));
+
+		assertEquals(8, bookRepository.findById(bookId).orElseThrow().getAvailableStock());
+		assertEquals(1, storedQuantity(userId));
+		assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM orders WHERE user_id = ?",
+				Integer.class, userId));
+		assertEquals(2, jdbcTemplate.queryForObject("SELECT quantity FROM order_items WHERE order_id = ? AND book_id = ?",
+				Integer.class, orderId.longValue(), bookId));
+	}
+
+	@Test
+	void checkoutRejectsEmptyCartWithoutChangingStockOrCreatingOrder() throws Exception {
+		long userId = createUser();
+		String authorization = token(userId);
+		add(authorization, 1);
+		mockMvc.perform(delete("/api/v1/cart/items/{bookId}", bookId).header("Authorization", authorization))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", "empty-key").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Empty cart"));
+
+		assertStockUnchanged();
+		assertEquals(0, itemCount(userId));
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM orders WHERE user_id = ?",
+				Integer.class, userId));
+	}
+
+	@Test
+	void orderRetrievalAndHistoryAreIsolatedByJwtUser() throws Exception {
+		long ownerId = createUser();
+		long otherId = createUser();
+		String ownerToken = token(ownerId);
+		String otherToken = token(otherId);
+		add(ownerToken, 2);
+		var response = mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", ownerToken)
+						.header("Idempotency-Key", "owner-key").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		Number orderId = JsonPath.read(response, "$.id");
+
+		mockMvc.perform(get("/api/v1/orders/{id}", orderId.longValue()).header("Authorization", ownerToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(orderId.longValue()));
+		mockMvc.perform(get("/api/v1/orders/{id}", orderId.longValue()).header("Authorization", otherToken))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Order not found"));
+		mockMvc.perform(get("/api/v1/orders").header("Authorization", ownerToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(orderId.longValue()));
+		mockMvc.perform(get("/api/v1/orders").header("Authorization", otherToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty())
+				.andExpect(jsonPath("$.totalElements").value(0));
 	}
 
 	private long createUser() {
