@@ -72,20 +72,20 @@ class CartPersistenceTest {
 		entityManager.persist(user);
 		entityManager.persist(book);
 		Cart cart = new Cart(user);
-		CartItem item = new CartItem(cart, book, 2);
-		cart.getItems().add(item);
+		cart.addItem(book, 2);
 		entityManager.persist(cart);
 		entityManager.flush();
 		Long cartId = cart.getId();
-		Long itemId = item.getId();
+		Long itemId = cart.getItems().getFirst().getId();
 		assertNotNull(itemId);
 		assertNotNull(cart.getCreatedAt());
 		entityManager.clear();
 
 		cart = entityManager.find(Cart.class, cartId);
 		assertFalse(Hibernate.isInitialized(cart.getUser()));
-		assertFalse(Hibernate.isInitialized(cart.getItems()));
-		item = cart.getItems().getFirst();
+		assertFalse(entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(cart, "items"));
+		CartItem item = cart.getItems().getFirst();
+		assertTrue(entityManager.getEntityManagerFactory().getPersistenceUnitUtil().isLoaded(cart, "items"));
 		assertFalse(Hibernate.isInitialized(item.getBook()));
 		assertEquals(book.getId(), item.getBook().getId());
 		assertEquals(cartId, item.getCart().getId());
@@ -93,7 +93,7 @@ class CartPersistenceTest {
 		entityManager.clear();
 
 		cart = entityManager.find(Cart.class, cartId);
-		cart.getItems().clear();
+		cart.clear();
 		entityManager.flush();
 		entityManager.clear();
 		assertNull(entityManager.find(CartItem.class, itemId));

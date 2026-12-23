@@ -1,9 +1,13 @@
 package com.bookstore.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -63,7 +68,23 @@ class AuthServiceTest {
 		when(repository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
 		assertThrows(InvalidCredentialsException.class,
 				() -> service.login(new LoginRequest("unknown@example.com", "password123")));
-		verifyNoInteractions(passwordEncoder, jwtService);
+		ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+		verify(passwordEncoder).matches(eq("password123"), hash.capture());
+		assertTrue(hash.getValue().matches("\\$2[aby]\\$10\\$[./A-Za-z0-9]{53}"));
+		assertFalse(new BCryptPasswordEncoder().matches("password123", hash.getValue()));
+		verifyNoInteractions(jwtService);
+	}
+
+	@Test
+	void rejectsUnknownEmailEvenIfDummyHashMatches() {
+		when(repository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
+		when(passwordEncoder.matches(eq("password123"), anyString())).thenReturn(true);
+
+		assertThrows(InvalidCredentialsException.class,
+				() -> service.login(new LoginRequest("unknown@example.com", "password123")));
+
+		verify(passwordEncoder).matches(eq("password123"), anyString());
+		verifyNoInteractions(jwtService);
 	}
 
 	@Test

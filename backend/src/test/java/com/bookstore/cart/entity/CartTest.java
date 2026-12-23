@@ -12,6 +12,7 @@ import java.util.List;
 import com.bookstore.auth.entity.User;
 import com.bookstore.cart.exception.CartItemNotFoundException;
 import com.bookstore.catalogue.entity.Book;
+import com.bookstore.common.exception.InvalidRequestException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,7 @@ class CartTest {
 		cart.addItem(otherBook, 3);
 		List<CartItem> originalItems = List.copyOf(cart.getItems());
 
-		assertThrows(IllegalArgumentException.class, () -> cart.addItem(book, quantity));
+		assertThrows(InvalidRequestException.class, () -> cart.addItem(book, quantity));
 
 		assertEquals(originalItems, cart.getItems());
 		assertEquals(3, originalItems.getFirst().getQuantity());
@@ -146,7 +147,7 @@ class CartTest {
 		cart.addItem(book, 2);
 		CartItem existing = cart.getItems().getFirst();
 
-		assertThrows(IllegalArgumentException.class, () -> cart.addItem(book, quantity));
+		assertThrows(InvalidRequestException.class, () -> cart.addItem(book, quantity));
 
 		assertEquals(List.of(existing), cart.getItems());
 		assertEquals(2, existing.getQuantity());
@@ -159,7 +160,7 @@ class CartTest {
 		cart.addItem(otherBook, 3);
 		List<CartItem> originalItems = List.copyOf(cart.getItems());
 
-		assertThrows(IllegalArgumentException.class, () -> cart.updateItem(book.getId(), quantity));
+		assertThrows(InvalidRequestException.class, () -> cart.updateItem(book.getId(), quantity));
 
 		assertEquals(originalItems, cart.getItems());
 		assertEquals(2, originalItems.getFirst().getQuantity());
@@ -190,20 +191,19 @@ class CartTest {
 
 	@Test
 	void rejectsDuplicateQuantityOverflowWithoutChangingItem() {
+		ReflectionTestUtils.setField(book, "availableStock", Integer.MAX_VALUE);
 		cart.addItem(book, Integer.MAX_VALUE);
 		CartItem existing = cart.getItems().getFirst();
 
-		assertThrows(ArithmeticException.class, () -> cart.addItem(book, 1));
+		InvalidRequestException exception = assertThrows(InvalidRequestException.class, () -> cart.addItem(book, 1));
 
+		assertEquals("Requested quantity is too large", exception.getMessage());
 		assertEquals(List.of(existing), cart.getItems());
 		assertEquals(Integer.MAX_VALUE, existing.getQuantity());
 	}
 
 	@Test
-	void keepsDifferentUnsavedBooksSeparate() {
-		ReflectionTestUtils.setField(book, "id", null);
-		ReflectionTestUtils.setField(otherBook, "id", null);
-
+	void keepsDifferentBookIdentitiesSeparateWhenAddingDuplicates() {
 		cart.addItem(book, 2);
 		cart.addItem(otherBook, 3);
 		cart.addItem(book, 1);

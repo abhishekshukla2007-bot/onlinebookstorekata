@@ -28,6 +28,7 @@ import java.util.Locale;
 public class AuthService {
 
 	private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
+	private static final String DUMMY_PASSWORD_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 	private static final String EMAIL_UNIQUE_CONSTRAINT = "UK_USERS_EMAIL";
 	private static final String UNIQUE_VIOLATION_SQL_STATE = "23505";
 
@@ -177,11 +178,12 @@ public class AuthService {
 		}
 
 		User user = userRepository.findByEmail(email)
-			.orElseThrow(InvalidCredentialsException::new);
+			.orElse(null);
 
-		if (!passwordEncoder.matches(
-			request.password(), user.getPasswordHash())) {
+		boolean passwordMatches = passwordEncoder.matches(request.password(),
+			user == null ? DUMMY_PASSWORD_HASH : user.getPasswordHash());
 
+		if (user == null || !passwordMatches) {
 			throw new InvalidCredentialsException();
 		}
 
