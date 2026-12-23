@@ -17,7 +17,6 @@ public final class PaginationConstants {
 	/** Default page size as a request-parameter value. */
 	public static final String DEFAULT_PAGE_SIZE = "10";
 
-	//The private constructor prevents unnecessary instantiation of this utility class
 	private PaginationConstants() {
 	}
 }

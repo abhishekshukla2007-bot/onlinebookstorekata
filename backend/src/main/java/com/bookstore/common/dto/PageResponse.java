@@ -9,13 +9,6 @@ import org.springframework.data.domain.Page;
  */
 public record PageResponse<T>(List<T> content, int pageNumber, int pageSize, long totalElements, int totalPages) {
 
-	/**
-	 * Creates a response containing the content and metadata of a Spring Data page.
-	 *
-	 * @param <T> the type of the items in the page
-	 * @param page the page to convert
-	 * @return the corresponding page response
-	 */
 	public PageResponse {
 		content = List.copyOf(content);
 	}
