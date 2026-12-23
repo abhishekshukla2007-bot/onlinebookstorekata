@@ -138,4 +138,41 @@ class CartPersistenceTest {
 						.setParameter("bookId", book.getId())
 						.executeUpdate());
 	}
+
+	@Test
+	void persistsDomainItemChangesAndDeletesRemovedItem() {
+		User user = new User("Domain Reader", "domain-cart@example.com", "password-hash");
+		Book book = new Book("9780134685991", "Effective Java", "Joshua Bloch", new BigDecimal("45.99"), 7);
+		entityManager.persist(user);
+		entityManager.persist(book);
+		Cart cart = repository.saveAndFlush(new Cart(user));
+
+		cart.addItem(book, 2);
+		repository.saveAndFlush(cart);
+		Long cartId = cart.getId();
+		Long itemId = cart.getItems().getFirst().getId();
+		entityManager.clear();
+
+		cart = entityManager.find(Cart.class, cartId);
+		cart.addItem(entityManager.find(Book.class, book.getId()), 3);
+		entityManager.flush();
+		entityManager.clear();
+
+		cart = entityManager.find(Cart.class, cartId);
+		assertEquals(1, cart.getItems().size());
+		assertEquals(itemId, cart.getItems().getFirst().getId());
+		assertEquals(5, cart.getItems().getFirst().getQuantity());
+		cart.updateItem(book.getId(), 1);
+		entityManager.flush();
+		entityManager.clear();
+
+		cart = entityManager.find(Cart.class, cartId);
+		assertEquals(1, cart.getItems().getFirst().getQuantity());
+		cart.removeItem(book.getId());
+		entityManager.flush();
+		entityManager.clear();
+
+		assertNull(entityManager.find(CartItem.class, itemId));
+		assertTrue(entityManager.find(Cart.class, cartId).getItems().isEmpty());
+	}
 }

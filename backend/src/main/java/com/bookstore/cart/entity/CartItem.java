@@ -17,6 +17,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(
 	name = "cart_items",
@@ -47,10 +49,25 @@ public class CartItem {
 	public CartItem(Cart cart, Book book, int quantity) {
 		this.cart = cart;
 		this.book = book;
+		updateQuantity(quantity);
+	}
+
+	public void updateQuantity(int quantity) {
 		if (quantity <= 0) {
 			throw new IllegalArgumentException(
 				"Quantity must be positive");
 		}
 		this.quantity = quantity;
+	}
+
+	/**
+	 * Calculates the subtotal for this cart item.
+	 *
+	 * @return the subtotal as a BigDecimal
+	 */
+	public BigDecimal calculateSubtotal() {
+
+		return book.getPrice()
+			.multiply(BigDecimal.valueOf(quantity));
 	}
 }
