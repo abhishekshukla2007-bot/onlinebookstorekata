@@ -110,6 +110,14 @@ public class Cart {
 		items.remove(findItem(bookId));
 	}
 
+	public void clear() {
+		items.clear();
+	}
+
+	public boolean isEmpty() {
+		return items.isEmpty();
+	}
+
 	private CartItem findItem(Long bookId) {
 		return items.stream()
 				.filter(item -> bookId.equals(item.getBook().getId()))

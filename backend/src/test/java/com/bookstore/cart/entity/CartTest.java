@@ -1,8 +1,10 @@
 package com.bookstore.cart.entity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -102,6 +104,28 @@ class CartTest {
 		cart.removeItem(book.getId());
 
 		assertEquals(List.of(), cart.getItems());
+	}
+
+	@Test
+	void clearsAllItemsAndAllowsCartToBeReused() {
+		assertTrue(cart.isEmpty());
+		cart.clear();
+		assertTrue(cart.isEmpty());
+		cart.addItem(book, 2);
+		cart.addItem(otherBook, 3);
+		assertFalse(cart.isEmpty());
+		List<CartItem> snapshot = cart.getItems();
+		assertThrows(UnsupportedOperationException.class, () -> snapshot.clear());
+
+		cart.clear();
+
+		assertTrue(cart.isEmpty());
+		assertEquals(List.of(), cart.getItems());
+		assertEquals(2, snapshot.size());
+		assertEquals(BigDecimal.ZERO, cart.calculateTotal());
+		cart.addItem(book, 1);
+		assertFalse(cart.isEmpty());
+		assertEquals(1, cart.getItems().size());
 	}
 
 	@ParameterizedTest

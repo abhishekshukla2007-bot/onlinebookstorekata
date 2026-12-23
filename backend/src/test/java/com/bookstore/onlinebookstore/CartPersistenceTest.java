@@ -175,4 +175,34 @@ class CartPersistenceTest {
 		assertNull(entityManager.find(CartItem.class, itemId));
 		assertTrue(entityManager.find(Cart.class, cartId).getItems().isEmpty());
 	}
+
+	@Test
+	void clearDeletesAllItemOrphansWithoutDeletingCartOrBooks() {
+		User user = new User("Clear Reader", "clear-cart@example.com", "password-hash");
+		Book first = new Book("9780134685991", "Effective Java", "Joshua Bloch", new BigDecimal("45.99"), 7);
+		Book second = new Book("9780132350884", "Clean Code", "Robert Martin", new BigDecimal("35.99"), 5);
+		entityManager.persist(user);
+		entityManager.persist(first);
+		entityManager.persist(second);
+		Cart cart = new Cart(user);
+		cart.addItem(first, 1);
+		cart.addItem(second, 2);
+		entityManager.persist(cart);
+		entityManager.flush();
+		Long cartId = cart.getId();
+		Long firstItemId = cart.getItems().getFirst().getId();
+		Long secondItemId = cart.getItems().getLast().getId();
+		entityManager.clear();
+
+		entityManager.find(Cart.class, cartId).clear();
+		entityManager.flush();
+		entityManager.clear();
+
+		assertNull(entityManager.find(CartItem.class, firstItemId));
+		assertNull(entityManager.find(CartItem.class, secondItemId));
+		assertTrue(entityManager.find(Cart.class, cartId).isEmpty());
+		assertNotNull(entityManager.find(Book.class, first.getId()));
+		assertNotNull(entityManager.find(Book.class, second.getId()));
+		assertNotNull(entityManager.find(User.class, user.getId()));
+	}
 }
