@@ -18,6 +18,8 @@ import com.bookstore.catalogue.exception.InsufficientStockException;
 import com.bookstore.catalogue.repository.BookRepository;
 import com.bookstore.common.exception.InvalidRequestException;
 
+import jakarta.persistence.EntityManager;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +36,9 @@ class InventoryServiceTest {
 
 	@Mock
 	private BookRepository repository;
+
+	@Mock
+	private EntityManager entityManager;
 
 	@InjectMocks
 	private InventoryService service;
@@ -57,10 +62,13 @@ class InventoryServiceTest {
 		assertEquals(3, first.getAvailableStock());
 		assertEquals(5, second.getAvailableStock());
 		assertEquals(4, third.getAvailableStock());
-		InOrder lockOrder = inOrder(repository);
+		InOrder lockOrder = inOrder(repository, entityManager);
 		lockOrder.verify(repository).findByIdForUpdate(1L);
+		lockOrder.verify(entityManager).refresh(first);
 		lockOrder.verify(repository).findByIdForUpdate(2L);
+		lockOrder.verify(entityManager).refresh(second);
 		lockOrder.verify(repository).findByIdForUpdate(3L);
+		lockOrder.verify(entityManager).refresh(third);
 		verifyNoMoreInteractions(repository);
 	}
 

@@ -9,12 +9,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.validation.Valid;
 import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.cart.exception.CartItemNotFoundException;
+import com.bookstore.order.dto.CheckoutRequest;
+import com.bookstore.order.exception.EmptyCartException;
+import com.bookstore.order.exception.IdempotencyConflictException;
 import com.bookstore.order.exception.OrderNotFoundException;
+import com.bookstore.order.exception.PaymentFailedException;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -115,8 +122,53 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.status").value(404));
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+			"empty, Empty cart, The cart is empty.",
+			"payment, Payment failed, The payment could not be completed.",
+			"idempotency, Idempotency conflict, The idempotency key conflicts with an existing request."
+	})
+	void returnsConflictForCheckoutFailures(String failure, String title, String detail) throws Exception {
+		mockMvc.perform(get("/test/checkout-failure").param("failure", failure))
+				.andExpect(status().isConflict())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.title").value(title))
+				.andExpect(jsonPath("$.detail").value(detail))
+				.andExpect(jsonPath("$.status").value(409));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"{}", "{\"paymentMethod\":null}", "{\"paymentMethod\":\"INVALID\"}"})
+	void rejectsMissingOrInvalidCheckoutPaymentMethod(String body) throws Exception {
+		mockMvc.perform(post("/test/checkout").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"CARD", "UPI"})
+	void acceptsSupportedCheckoutPaymentMethods(String method) throws Exception {
+		mockMvc.perform(post("/test/checkout").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"" + method + "\"}"))
+				.andExpect(status().isOk());
+	}
+
 	@RestController
 	static class TestController {
+
+		@GetMapping("/test/checkout-failure")
+		void checkoutFailure(@RequestParam String failure) {
+			switch (failure) {
+				case "empty" -> throw new EmptyCartException();
+				case "payment" -> throw new PaymentFailedException();
+				case "idempotency" -> throw new IdempotencyConflictException();
+				default -> throw new IllegalArgumentException("Unexpected test failure type");
+			}
+		}
+
+		@PostMapping("/test/checkout")
+		void checkout(@Valid @RequestBody CheckoutRequest request) {
+		}
 
 		@GetMapping("/test/order")
 		void order() {

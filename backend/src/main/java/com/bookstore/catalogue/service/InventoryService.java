@@ -5,6 +5,7 @@ import com.bookstore.catalogue.exception.BookNotFoundException;
 import com.bookstore.catalogue.exception.InsufficientStockException;
 import com.bookstore.catalogue.repository.BookRepository;
 import com.bookstore.common.exception.InvalidRequestException;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class InventoryService {
 
 	private final BookRepository bookRepository;
+	private final EntityManager entityManager;
 
 	public Map<Long, Book> lockAndValidateStock(
 		Map<Long, Integer> requestedQuantities) {
@@ -31,6 +33,7 @@ public class InventoryService {
 			Book book = bookRepository.findByIdForUpdate(bookId)
 				.orElseThrow(() ->
 					new BookNotFoundException(bookId));
+			entityManager.refresh(book);
 
 			Integer quantity = requestedQuantities.get(bookId);
 			validateQuantity(quantity);

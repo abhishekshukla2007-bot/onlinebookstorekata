@@ -8,7 +8,10 @@ import com.bookstore.auth.exception.DuplicateEmailException;
 import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.cart.exception.CartItemNotFoundException;
 import com.bookstore.catalogue.exception.InsufficientStockException;
+import com.bookstore.order.exception.EmptyCartException;
+import com.bookstore.order.exception.IdempotencyConflictException;
 import com.bookstore.order.exception.OrderNotFoundException;
+import com.bookstore.order.exception.PaymentFailedException;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -62,6 +65,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(OrderNotFoundException.class)
 	public ProblemDetail orderNotFound() {
 		return problem(HttpStatus.NOT_FOUND, "Order not found", "The requested order was not found.");
+	}
+
+	@ExceptionHandler(EmptyCartException.class)
+	public ProblemDetail emptyCart() {
+		return problem(HttpStatus.CONFLICT, "Empty cart", "The cart is empty.");
+	}
+
+	@ExceptionHandler(PaymentFailedException.class)
+	public ProblemDetail paymentFailed() {
+		return problem(HttpStatus.CONFLICT, "Payment failed", "The payment could not be completed.");
+	}
+
+	@ExceptionHandler(IdempotencyConflictException.class)
+	public ProblemDetail idempotencyConflict() {
+		return problem(HttpStatus.CONFLICT, "Idempotency conflict",
+				"The idempotency key conflicts with an existing request.");
 	}
 
 	@ExceptionHandler(ConstraintViolationException.class)
