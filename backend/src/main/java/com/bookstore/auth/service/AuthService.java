@@ -161,6 +161,7 @@ public class AuthService {
 
 		if (request.password()
 			.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_PASSWORD_BYTES) {
+			log.debug("Authentication rejected: invalid credentials");
 			throw new InvalidCredentialsException();
 		}
 
@@ -171,6 +172,7 @@ public class AuthService {
 			user == null ? DUMMY_PASSWORD_HASH : user.getPasswordHash());
 
 		if (user == null || !passwordMatches) {
+			log.debug("Authentication rejected: invalid credentials");
 			throw new InvalidCredentialsException();
 		}
 

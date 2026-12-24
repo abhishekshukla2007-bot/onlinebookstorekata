@@ -7,6 +7,7 @@ import com.bookstore.catalogue.repository.BookRepository;
 import com.bookstore.common.exception.InvalidRequestException;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 @Transactional(propagation = Propagation.MANDATORY)
 public class InventoryService {
 
@@ -39,6 +41,8 @@ public class InventoryService {
 			validateQuantity(quantity);
 
 			if (!book.hasSufficientStock(quantity)) {
+				log.info("Insufficient stock: bookId={}, requested={}, available={}",
+					bookId, quantity, book.getAvailableStock());
 				throw new InsufficientStockException(bookId);
 			}
 

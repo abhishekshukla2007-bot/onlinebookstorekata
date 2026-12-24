@@ -21,6 +21,8 @@ The API starts at `http://localhost:8080`. Keep the signing secret stable across
 
 The local profile uses an in-memory H2 database and seeds five books. Its data is lost when the application stops. The test profile uses a separate in-memory database and test-only JWT secret.
 
+For a separately hosted frontend, set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact origins, such as `https://shop.example.com,https://admin.example.com`. The local profile defaults to `http://localhost:3000` and `http://localhost:5173`; setting the variable replaces these defaults. Other profiles allow no cross-origin requests unless origins are configured. Wildcard origins are rejected. CORS permits GET, POST, PUT, DELETE and OPTIONS with `Authorization`, `Content-Type` and `Idempotency-Key` headers; it does not enable cookie credentials or bypass JWT authorization.
+
 ## API
 
 All paths start with `/api/v1`. Send JSON request bodies with `Content-Type: application/json`. Cart and order endpoints require `Authorization: Bearer <accessToken>` from login.
@@ -57,7 +59,19 @@ From `backend`, run `.\gradlew.bat check` on Windows or `./gradlew check` on Uni
 
 ## Known limitations
 
-- CARD and UPI payments are simulations; no payment provider is contacted or money charged. A real external payment integration would need payment/transaction failure reconciliation.
+- DTO mapping is manual; MapStruct is not used given the limited scope of this kata.
+- CARD and UPI payments are simulated locally; no payment provider is contacted or money charged. The current checkout invokes the simulation within the database transaction and records confirmed orders.
 - The local database is ephemeral; there is no production database configuration in the repository.
 - Registration reveals whether an email is already registered through its duplicate-email response.
 - The V6 migration adds required order columns without backfilling existing rows, so upgrading a database that already contains orders requires a migration strategy.
+
+### Deferred production enhancements
+
+The following are not implemented and are deferred given the limited scope of this kata:
+
+- Login rate limiting.
+- A Flyway migration and data backfill strategy for databases containing existing orders.
+- Order and payment lifecycle management, including payment statuses such as `SUCCESS`, `FAILED` and `UNKNOWN`.
+- Payment reconciliation and compensating transactions for failures or uncertain outcomes.
+- Separation of external payment calls from database transactions.
+- Persistent checkout attempts and provider-level idempotency. The existing user-scoped order idempotency does not provide these.
