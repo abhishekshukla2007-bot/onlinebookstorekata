@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import com.bookstore.auth.entity.User;
 import com.bookstore.auth.repository.UserRepository;
 
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -30,7 +33,7 @@ class RegistrationIntegrationTest {
 	@Autowired
 	private MockMvc mockMvc;
 
-	@Autowired
+	@MockitoSpyBean
 	private UserRepository repository;
 
 	@Autowired
@@ -80,6 +83,22 @@ class RegistrationIntegrationTest {
 		}
 		finally {
 			repository.findByEmail("concurrent@example.com").ifPresent(repository::delete);
+		}
+	}
+
+	@Test
+	void duplicateDetectedByDatabaseAfterPrecheckReturnsConflict() throws Exception {
+		String email = "registration-race@example.com";
+		try {
+			repository.saveAndFlush(new User("First", email, "password-hash"));
+			doReturn(false).when(repository).existsByEmail(email);
+
+			register(email, 409);
+
+			assertEquals(1, repository.findAll().stream().filter(user -> user.getEmail().equals(email)).count());
+		}
+		finally {
+			repository.findByEmail(email).ifPresent(repository::delete);
 		}
 	}
 
