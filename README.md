@@ -17,7 +17,7 @@ Set-Location backend
 .\gradlew.bat bootRun
 ```
 
-The API starts at `http://localhost:8080`. Keep the signing secret stable across restarts if existing tokens need to remain valid. `JWT_ISSUER` defaults to `onlinebookstore` and `JWT_EXPIRY_SECONDS` to `3600`.
+The API starts at `http://localhost:8080`. Generate a fresh JWT signing secret whenever the local in-memory database is recreated: user IDs may be reused, so an old token could otherwise identify a different user. Stable signing keys should only be used with persistent user identities. `JWT_ISSUER` defaults to `onlinebookstore` and `JWT_EXPIRY_SECONDS` to `3600`.
 
 The local profile uses an in-memory H2 database and seeds five books. Its data is lost when the application stops. The test profile uses a separate in-memory database and test-only JWT secret.
 
