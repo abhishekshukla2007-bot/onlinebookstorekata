@@ -34,11 +34,6 @@ public class OrderService {
 			.findByUserId(userId, pageable)
 			.map(OrderMapper::toResponse);
 
-		return new PageResponse<>(
-			orders.getContent(),
-			orders.getNumber(),
-			orders.getSize(),
-			orders.getTotalElements(),
-			orders.getTotalPages());
+		return PageResponse.from(orders);
 	}
 }
