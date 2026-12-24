@@ -61,8 +61,12 @@ From `backend`, run `.\gradlew.bat check` on Windows or `./gradlew check` on Uni
 
 - DTO mapping is manual; MapStruct is not used given the limited scope of this kata.
 - CARD and UPI payments are simulated locally; no payment provider is contacted or money charged. The current checkout invokes the simulation within the database transaction and records confirmed orders.
+- `PaymentResult` uses a boolean and cannot distinguish a failed payment from an unknown outcome.
+- Checkout validates the payment reference when constructing the order, after processing payment. A missing, blank or overlong reference causes order creation to fail. The built-in simulations generate valid references and do not charge customers, but a real provider could have charged the customer before this or a later database failure; database rollback cannot reverse that charge.
+- Orders support only `CONFIRMED`; pending, cancelled, failed and refunded states are not implemented.
 - The local database is ephemeral; there is no production database configuration in the repository.
 - Registration reveals whether an email is already registered through its duplicate-email response.
+- Login has no application-level rate limiting, leaving it more susceptible to automated password guessing.
 - The V6 migration adds required order columns without backfilling existing rows, so upgrading a database that already contains orders requires a migration strategy.
 
 ### Deferred production enhancements
