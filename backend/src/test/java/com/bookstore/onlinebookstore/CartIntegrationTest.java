@@ -216,6 +216,31 @@ class CartIntegrationTest {
 	}
 
 	@Test
+	void checkoutAcceptsMaximumLengthIdempotencyKeyAndRejectsLongerKey() throws Exception {
+		long userId = createUser();
+		String authorization = token(userId);
+		String key = "k".repeat(100);
+		add(authorization, 1);
+
+		mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", key + "x").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isBadRequest());
+		assertStockUnchanged();
+		assertEquals(1, storedQuantity(userId));
+
+		mockMvc.perform(post("/api/v1/orders/checkout").header("Authorization", authorization)
+						.header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"paymentMethod\":\"CARD\"}"))
+				.andExpect(status().isOk());
+
+		assertEquals(key, jdbcTemplate.queryForObject("SELECT idempotency_key FROM orders WHERE user_id = ?",
+				String.class, userId));
+		assertEquals(9, bookRepository.findById(bookId).orElseThrow().getAvailableStock());
+		assertEquals(0, itemCount(userId));
+	}
+
+	@Test
 	void checkoutRejectsEmptyCartWithoutChangingStockOrCreatingOrder() throws Exception {
 		long userId = createUser();
 		String authorization = token(userId);

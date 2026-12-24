@@ -41,6 +41,8 @@ import org.hibernate.annotations.CreationTimestamp;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order {
 
+	public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -62,7 +64,7 @@ public class Order {
 	private String paymentReference;
 
 	@Column(name = "idempotency_key",
-		nullable = false, updatable = false, length = 100)
+		nullable = false, updatable = false, length = MAX_IDEMPOTENCY_KEY_LENGTH)
 	private String idempotencyKey;
 
 	@Column(name = "total_amount",
@@ -83,7 +85,7 @@ public class Order {
 			List<OrderItem> items) {
 		if (user == null || paymentMethod == null || paymentReference == null || paymentReference.isBlank()
 				|| paymentReference.length() > 100 || idempotencyKey == null || idempotencyKey.isBlank()
-				|| idempotencyKey.length() > 100 || items == null || items.isEmpty()
+				|| idempotencyKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH || items == null || items.isEmpty()
 				|| items.stream().anyMatch(item -> item == null || item.getOrder() != null)
 				|| items.stream().distinct().count() != items.size()) {
 			throw new IllegalArgumentException("Order requires a user, payment details, idempotency key and unattached items");

@@ -1,5 +1,7 @@
 package com.bookstore.order.service;
 
+import static com.bookstore.order.entity.Order.MAX_IDEMPOTENCY_KEY_LENGTH;
+
 import com.bookstore.auth.entity.User;
 import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.auth.repository.UserRepository;
@@ -41,8 +43,6 @@ public class CheckoutService {
 	private final OrderRepository orderRepository;
 	private final InventoryService inventoryService;
 	private final PaymentService paymentService;
-
-	private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
 
 	@Transactional
 	public OrderResponse checkout(
@@ -142,7 +142,7 @@ public class CheckoutService {
 			|| key.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
 
 			throw new InvalidRequestException(
-				"Idempotency key must contain 1 to 100 characters");
+				"Idempotency key must contain 1 to " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
 		}
 	}
 

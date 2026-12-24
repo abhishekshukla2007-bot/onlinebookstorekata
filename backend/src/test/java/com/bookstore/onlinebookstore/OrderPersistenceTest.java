@@ -50,6 +50,17 @@ class OrderPersistenceTest {
 	private OrderService orderService;
 
 	@Test
+	void idempotencyKeyLimitMatchesDatabaseColumn() {
+		Number columnLength = (Number) entityManager.createNativeQuery(
+				"SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS "
+						+ "WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = 'ORDERS' AND COLUMN_NAME = 'IDEMPOTENCY_KEY'")
+				.getSingleResult();
+
+		assertEquals(Order.MAX_IDEMPOTENCY_KEY_LENGTH, columnLength.intValue());
+		assertEquals(100, columnLength.intValue());
+	}
+
+	@Test
 	void persistsConfirmedOrderAndSnapshotsWithoutDependingOnBook() {
 		User user = new User("Order Reader", "order-persistence@example.com", "password-hash");
 		Book book = new Book("9780134685991", "Effective Java", "Joshua Bloch", new BigDecimal("45.99"), 10);
