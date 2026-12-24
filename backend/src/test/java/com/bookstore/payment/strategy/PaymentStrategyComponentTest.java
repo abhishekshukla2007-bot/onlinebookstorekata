@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.bookstore.onlinebookstore.OnlinebookstoreApplication;
 import com.bookstore.payment.enums.PaymentMethod;
 import com.bookstore.payment.service.PaymentService;
 
@@ -16,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest(classes = OnlinebookstoreApplication.class)
+@SpringBootTest
 @ActiveProfiles("test")
 class PaymentStrategyComponentTest {
 

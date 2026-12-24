@@ -6,19 +6,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import com.bookstore.auth.entity.User;
 import com.bookstore.catalogue.entity.Book;
+import com.bookstore.order.dto.OrderItemResponse;
+import com.bookstore.order.dto.OrderResponse;
 import com.bookstore.order.entity.Order;
 import com.bookstore.order.entity.OrderItem;
 import com.bookstore.order.enums.OrderStatus;
 import com.bookstore.order.repository.OrderRepository;
+import com.bookstore.order.service.OrderService;
 import com.bookstore.payment.enums.PaymentMethod;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +45,20 @@ class OrderPersistenceTest {
 
 	@Autowired
 	private OrderRepository repository;
+
+	@Autowired
+	private OrderService orderService;
+
+	@Test
+	void idempotencyKeyLimitMatchesDatabaseColumn() {
+		Number columnLength = (Number) entityManager.createNativeQuery(
+				"SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS "
+						+ "WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = 'ORDERS' AND COLUMN_NAME = 'IDEMPOTENCY_KEY'")
+				.getSingleResult();
+
+		assertEquals(Order.MAX_IDEMPOTENCY_KEY_LENGTH, columnLength.intValue());
+		assertEquals(100, columnLength.intValue());
+	}
 
 	@Test
 	void persistsConfirmedOrderAndSnapshotsWithoutDependingOnBook() {
@@ -157,6 +179,67 @@ class OrderPersistenceTest {
 		assertEquals(List.of(otherId), repository.findByUserId(secondUser.getId(), PageRequest.of(0, 10))
 				.getContent().stream().map(Order::getId).toList());
 		assertTrue(repository.findByUserId(noOrders.getId(), PageRequest.of(0, 10)).isEmpty());
+	}
+
+	@Test
+	void orderHistoryFetchesItemsInBatchesAcrossMultipleOrders() {
+		User user = new User("History Reader", "history-query@example.com", "password-hash");
+		User otherUser = new User("Other Reader", "other-history-query@example.com", "password-hash");
+		Book firstBook = new Book("9780134685991", "Effective Java", "Joshua Bloch", new BigDecimal("45.99"), 10);
+		Book secondBook = new Book("9780132350884", "Clean Code", "Robert C. Martin", new BigDecimal("35.99"), 10);
+		entityManager.persist(user);
+		entityManager.persist(otherUser);
+		entityManager.persist(firstBook);
+		entityManager.persist(secondBook);
+
+		List<Long> orderIds = new ArrayList<>();
+		for (int i = 0; i < 35; i++) {
+			Order order = Order.builder().user(user).paymentMethod(PaymentMethod.CARD)
+					.paymentReference("CARD-" + i).idempotencyKey("history-" + i)
+					.items(List.of(OrderItem.builder().book(firstBook).quantity(1).build(),
+							OrderItem.builder().book(secondBook).quantity(2).build()))
+					.build();
+			entityManager.persist(order);
+			orderIds.add(order.getId());
+		}
+		entityManager.persist(order(otherUser, firstBook, "other-history", "CARD-other"));
+		entityManager.flush();
+		Long userId = user.getId();
+		Long firstBookId = firstBook.getId();
+		Long secondBookId = secondBook.getId();
+		entityManager.clear();
+
+		SessionFactory sessionFactory = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class);
+		assertEquals("32", String.valueOf(entityManager.getEntityManagerFactory().getProperties()
+				.get("hibernate.default_batch_fetch_size")));
+		Statistics statistics = sessionFactory.getStatistics();
+		boolean wasEnabled = statistics.isStatisticsEnabled();
+		statistics.setStatisticsEnabled(true);
+		try {
+			long before = statistics.getPrepareStatementCount();
+			var result = orderService.getOrders(userId, PageRequest.of(0, 33, Sort.by(Sort.Direction.DESC, "id")));
+			long queryCount = statistics.getPrepareStatementCount() - before;
+
+			Collections.reverse(orderIds);
+			assertEquals(orderIds.subList(0, 33), result.content().stream().map(OrderResponse::id).toList());
+			assertEquals(35, result.totalElements());
+			assertEquals(2, result.totalPages());
+			assertEquals(0, result.pageNumber());
+			assertEquals(33, result.pageSize());
+			result.content().forEach(order -> {
+				assertEquals(2, order.items().size());
+				assertEquals(Set.of(
+						new OrderItemResponse(firstBookId, "Effective Java", new BigDecimal("45.99"), 1,
+								new BigDecimal("45.99")),
+						new OrderItemResponse(secondBookId, "Clean Code", new BigDecimal("35.99"), 2,
+								new BigDecimal("71.98"))), Set.copyOf(order.items()));
+			});
+			assertTrue(queryCount <= 4, "Expected at most 4 statements (page, count and two item batches), got "
+					+ queryCount);
+		}
+		finally {
+			statistics.setStatisticsEnabled(wasEnabled);
+		}
 	}
 
 	private Order order(User user, Book book, String key, String reference) {

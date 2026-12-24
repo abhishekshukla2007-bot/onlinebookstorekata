@@ -5,6 +5,7 @@ import static com.bookstore.common.constant.PaginationConstants.DEFAULT_PAGE_SIZ
 import static com.bookstore.common.constant.PaginationConstants.MAX_PAGE_SIZE;
 import static com.bookstore.common.constant.PaginationConstants.MIN_PAGE_NUMBER;
 import static com.bookstore.common.constant.PaginationConstants.MIN_PAGE_SIZE;
+import static com.bookstore.order.entity.Order.MAX_IDEMPOTENCY_KEY_LENGTH;
 
 import com.bookstore.common.dto.PageResponse;
 import com.bookstore.common.exception.InvalidRequestException;
@@ -45,7 +46,7 @@ public class OrderController {
 
 	@PostMapping("/checkout")
 	public OrderResponse checkout(@AuthenticationPrincipal Jwt jwt,
-			@RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
+			@RequestHeader("Idempotency-Key") @NotBlank @Size(max = MAX_IDEMPOTENCY_KEY_LENGTH) String idempotencyKey,
 			@Valid @RequestBody CheckoutRequest request) {
 		return checkoutService.checkout(Long.valueOf(jwt.getSubject()), idempotencyKey, request);
 	}

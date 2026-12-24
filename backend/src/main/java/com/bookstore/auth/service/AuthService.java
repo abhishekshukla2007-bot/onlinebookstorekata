@@ -124,33 +124,18 @@ public class AuthService {
 	private boolean isDuplicateEmailViolation(
 		DataIntegrityViolationException exception) {
 
-		Throwable cause = exception.getCause();
-
-		while (cause != null) {
+		for (Throwable cause = exception.getCause(); cause != null; cause = cause.getCause()) {
 			if (cause instanceof ConstraintViolationException violation) {
-
-				String constraintName = violation.getConstraintName();
-
-				if (constraintName == null
-					|| !UNIQUE_VIOLATION_SQL_STATE.equals(
-					violation.getSQLState())) {
+				if (violation.getConstraintName() == null
+					|| !UNIQUE_VIOLATION_SQL_STATE.equals(violation.getSQLState())) {
 					return false;
 				}
-
-				String normalizedName = constraintName
-					.toUpperCase(Locale.ROOT);
-
-				String actualConstraint = normalizedName
-					.split("\\s+", 2)[0];
-
-				return actualConstraint.equals(EMAIL_UNIQUE_CONSTRAINT)
-					|| actualConstraint.equals(
+				String actualConstraint = violation.getConstraintName().split("\\s+", 2)[0];
+				return EMAIL_UNIQUE_CONSTRAINT.equalsIgnoreCase(actualConstraint)
+					|| actualConstraint.equalsIgnoreCase(
 					"PUBLIC." + EMAIL_UNIQUE_CONSTRAINT);
 			}
-
-			cause = cause.getCause();
 		}
-
 		return false;
 	}
 
@@ -161,6 +146,7 @@ public class AuthService {
 
 		if (request.password()
 			.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_PASSWORD_BYTES) {
+			log.debug("Authentication rejected: invalid credentials");
 			throw new InvalidCredentialsException();
 		}
 
@@ -171,6 +157,7 @@ public class AuthService {
 			user == null ? DUMMY_PASSWORD_HASH : user.getPasswordHash());
 
 		if (user == null || !passwordMatches) {
+			log.debug("Authentication rejected: invalid credentials");
 			throw new InvalidCredentialsException();
 		}
 

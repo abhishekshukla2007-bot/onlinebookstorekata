@@ -1,5 +1,7 @@
 package com.bookstore.order.service;
 
+import static com.bookstore.order.entity.Order.MAX_IDEMPOTENCY_KEY_LENGTH;
+
 import com.bookstore.auth.entity.User;
 import com.bookstore.auth.exception.InvalidCredentialsException;
 import com.bookstore.auth.repository.UserRepository;
@@ -42,8 +44,6 @@ public class CheckoutService {
 	private final InventoryService inventoryService;
 	private final PaymentService paymentService;
 
-	private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
-
 	@Transactional
 	public OrderResponse checkout(
 		Long userId,
@@ -69,9 +69,11 @@ public class CheckoutService {
 			Order order = existingOrder.get();
 
 			if (order.getPaymentMethod() != request.paymentMethod()) {
+				log.info("Checkout rejected: idempotency conflict for userId={}", userId);
 				throw new IdempotencyConflictException();
 			}
 
+			log.info("Checkout replay: orderId={}, userId={}", order.getId(), userId);
 			return OrderMapper.toResponse(order);
 		}
 
@@ -109,6 +111,7 @@ public class CheckoutService {
 				request.paymentMethod(), totalAmount);
 
 		if (!paymentResult.successful()) {
+			log.warn("Checkout payment failed: userId={}, paymentMethod={}", userId, request.paymentMethod());
 			throw new PaymentFailedException();
 		}
 
@@ -139,9 +142,8 @@ public class CheckoutService {
 			|| key.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
 
 			throw new InvalidRequestException(
-				"Idempotency key must contain 1 to 100 characters");
+				"Idempotency key must contain 1 to " + MAX_IDEMPOTENCY_KEY_LENGTH + " characters");
 		}
 	}
 
 }
-

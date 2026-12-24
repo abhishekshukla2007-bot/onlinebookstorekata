@@ -52,9 +52,12 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
+@ExtendWith(OutputCaptureExtension.class)
 class CheckoutServiceTest {
 
 	private static final long USER_ID = 42L;
@@ -132,7 +135,7 @@ class CheckoutServiceTest {
 	}
 
 	@Test
-	void replayReturnsExistingOrderWithoutRepeatingCheckout() {
+	void replayReturnsExistingOrderWithoutRepeatingCheckout(CapturedOutput output) {
 		Order existing = existingOrder();
 		cart.addItem(book, 1);
 		when(orderRepository.findByUserIdAndIdempotencyKey(USER_ID, KEY)).thenReturn(Optional.of(existing));
@@ -140,18 +143,22 @@ class CheckoutServiceTest {
 		OrderResponse result = service.checkout(USER_ID, KEY, REQUEST);
 
 		assertEquals(OrderMapper.toResponse(existing), result);
+		assertTrue(output.getOut().contains("Checkout replay: orderId=10, userId=42"));
+		assertFalse(output.getOut().contains(KEY));
 		assertFalse(cart.isEmpty());
 		verifyNoInteractions(cartRepository, inventoryService, paymentService);
 		verify(orderRepository, never()).saveAndFlush(any(Order.class));
 	}
 
 	@Test
-	void replayWithDifferentPaymentMethodRejectsConflictWithoutSideEffects() {
+	void replayWithDifferentPaymentMethodRejectsConflictWithoutSideEffects(CapturedOutput output) {
 		when(orderRepository.findByUserIdAndIdempotencyKey(USER_ID, KEY)).thenReturn(Optional.of(existingOrder()));
 
 		assertThrows(IdempotencyConflictException.class,
 				() -> service.checkout(USER_ID, KEY, new CheckoutRequest(PaymentMethod.UPI)));
 
+		assertTrue(output.getOut().contains("Checkout rejected: idempotency conflict for userId=42"));
+		assertFalse(output.getOut().contains(KEY));
 		verifyNoInteractions(cartRepository, inventoryService, paymentService);
 		verify(orderRepository, never()).saveAndFlush(any(Order.class));
 	}
@@ -195,7 +202,7 @@ class CheckoutServiceTest {
 	}
 
 	@Test
-	void rejectsFailedPaymentWithoutDeductingStockOrClearingCart() {
+	void rejectsFailedPaymentWithoutDeductingStockOrClearingCart(CapturedOutput output) {
 		cart.addItem(book, 2);
 		when(orderRepository.findByUserIdAndIdempotencyKey(USER_ID, KEY)).thenReturn(Optional.empty());
 		when(cartRepository.findByUserId(USER_ID)).thenReturn(Optional.of(cart));
@@ -205,6 +212,8 @@ class CheckoutServiceTest {
 
 		assertThrows(PaymentFailedException.class, () -> service.checkout(USER_ID, KEY, REQUEST));
 
+		assertTrue(output.getOut().contains("Checkout payment failed: userId=42, paymentMethod=CARD"));
+		assertFalse(output.getOut().contains(KEY));
 		assertEquals(2, cart.getItems().getFirst().getQuantity());
 		assertEquals(7, book.getAvailableStock());
 		verify(inventoryService, never()).deductStock(any(), any());
